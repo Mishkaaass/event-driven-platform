@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
-import lab  # noqa: E402
+import lab
 
 
 @pytest.fixture
@@ -27,10 +27,12 @@ def test_initial_state_is_private_stable_and_project_scoped(state):
 
 
 def test_operation_lock_excludes_parallel_launcher(state):
-    with lab.operation_lock():
-        with pytest.raises(RuntimeError, match="Another operation"):
-            with lab.operation_lock():
-                pass
+    with (
+        lab.operation_lock(),
+        pytest.raises(RuntimeError, match="Another operation"),
+        lab.operation_lock(),
+    ):
+        pass
     assert not (state / "operation.lock").exists()
 
 
@@ -59,4 +61,19 @@ def test_rebuild_app_only_builds_api_and_preserves_state(state):
                              compose=lambda v, *args: calls.append(args))
     lab.perform(SimpleNamespace(command="rebuild-app"), docker)
     assert calls == [("policy", values["LAB_PROJECT"]), ("build", "api")]
+    assert lab.read_state() == values
+
+
+def test_legacy_kafka_state_requires_fresh_checkout(state):
+    from types import SimpleNamespace
+
+    values = lab.initial_state()
+    assert values.pop("LAB_KAFKA_SERIES") == lab.KAFKA_SERIES
+    lab.write_state(values)
+    # Read-only diagnostics and stop retain access to legacy state.
+    assert lab.read_state() == values
+    with pytest.raises(RuntimeError, match="fresh checkout"):
+        lab.prepare(None)
+    with pytest.raises(RuntimeError, match="fresh checkout"):
+        lab.perform(SimpleNamespace(command="up"), SimpleNamespace(policy=lambda _v: None))
     assert lab.read_state() == values

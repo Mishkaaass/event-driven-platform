@@ -20,6 +20,7 @@ from policy import PORTS, verify
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".lab"
 ENVFILE = STATE / "runtime.env"
+KAFKA_SERIES = "4.3"
 TAGS = {
     "LAB_PROMETHEUS_IMAGE": "prom/prometheus@sha256:ebe85a42acf97bd460779d5a332c26461faedca7a94a6b46d12abfe2ad8f2f63",
 }
@@ -112,6 +113,7 @@ def initial_state():
     values = {key: secrets.token_hex(32) for key in SECRET_KEYS}
     values["LAB_PROJECT"] = "eventlab-" + secrets.token_hex(6)
     values["LAB_CLUSTER_ID"] = base64.urlsafe_b64encode(secrets.token_bytes(16)).decode().rstrip("=")
+    values["LAB_KAFKA_SERIES"] = KAFKA_SERIES
     values["LAB_APP_IMAGE"] = values["LAB_PROJECT"] + "-app:local"
     for key, role in LOCAL_ROLES.items():
         values[key] = values["LAB_PROJECT"] + "-" + role + ":local"
@@ -204,8 +206,16 @@ class Docker:
         return image + "@" + matches[0].split("@")[-1]
 
 
+def require_kafka_series(values):
+    # Old state may own Kafka 4.4 data. Keep stop/status available, but never
+    # build or start the new 4.3 runtime against those existing volumes.
+    if values.get("LAB_KAFKA_SERIES") != KAFKA_SERIES:
+        raise RuntimeError("Kafka runtime series changed; preserve state and volumes and use a fresh checkout")
+
+
 def prepare(docker):
     values = initial_state()
+    require_kafka_series(values)
     for key, tag in TAGS.items():
         ref = values.get(key)
         if ref is None:
@@ -301,6 +311,8 @@ def perform(args, docker):
     else:
         values = read_state()
         docker.policy(values)
+    if args.command in {"start", "up", "rebuild-app"}:
+        require_kafka_series(values)
     if args.command in {"start", "up"}:
         if args.command == "start" and os.environ.get("GITHUB_ACTIONS") != "true":
             print("Local source build: consult current CI security results; not a verified production image.")

@@ -148,3 +148,17 @@ def test_commit_gap_exits_without_offset_then_redelivery_deduplicates():
     process_record(h, h, h, Message(e), "analytics", sleep=lambda _: None)
     assert h.calls == ["db", "crash-arm-consumed", "db", "duplicate", "commit"]
     assert len(h.ids) == 1
+
+
+def test_unexpected_programming_error_is_not_retried(monkeypatch):
+    h = Harness()
+    sleeps = []
+
+    def broken(*_args):
+        raise TypeError("unexpected programming error")
+
+    monkeypatch.setattr(h, "apply", broken)
+    with pytest.raises(TypeError, match="unexpected programming error"):
+        process_record(h, h, h, Message(valid()), "audit", sleep=sleeps.append)
+    assert not sleeps
+    assert "commit" not in h.calls

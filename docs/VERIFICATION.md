@@ -56,3 +56,15 @@ covers both terminal outcomes. No application code, security policy, runtime
 credentials, database schema or volumes were changed for this fix.
 Full live guided-browser acceptance and GitHub security/delivery gates must
 still be completed; do not treat the earlier partial browser run as a pass.
+
+## First hosted CI and remediation
+
+The initial main run ([47701586344](https://github.com/Mishkaaass/event-driven-platform/actions/runs/47701586344))
+passed Python tests, dependency scanning, secret scanning and API/browser tests.
+Code quality failed on Ruff diagnostics. Both container security and Kafka
+integration stopped at the image scan, before the integration stack started.
+The vendor Kafka 4.4.0 image contained fixable high findings CVE-2026-106451,
+CVE-2026-108106 and CVE-2026-93451 in compression libraries. The remediation
+uses the official 4.3.2 maintenance release, fixes lint diagnostics and guards
+against reusing old Kafka state. All seven checks must still pass on this
+revision before publishing. No scanner policy or branch protection is relaxed.

@@ -1,6 +1,6 @@
+from conftest import FakeBroker, FakeStore
 from fastapi.testclient import TestClient
 
-from conftest import FakeBroker, FakeStore
 from eventlab.api import create_app
 
 TOKEN = "a" * 64  # test fixture, never a runtime credential
@@ -93,3 +93,17 @@ def test_mutating_origin_denied_even_with_token():
     c, _, broker = client()
     assert c.post("/api/drills/poison", headers={**AUTH, "Origin": "https://other.example"}).status_code == 403
     assert not broker.messages
+
+
+def test_backend_failure_redacts_exception(monkeypatch, caplog):
+    c, _, broker = client()
+
+    def unavailable(_event):
+        raise OSError("synthetic-sensitive-detail")
+
+    monkeypatch.setattr(broker, "publish", unavailable)
+    response = c.post("/api/events", json={"service": "opsboard", "event_type": "deployment.started",
+                                           "revision": "abcdef0"}, headers=AUTH)
+    assert response.status_code == 503
+    assert "synthetic-sensitive-detail" not in response.text
+    assert "synthetic-sensitive-detail" not in caplog.text

@@ -1,7 +1,7 @@
 """Versioned event contract; no free-text credentials or production payloads."""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -33,7 +33,7 @@ class DeploymentEvent(BaseModel):
     service: Literal["opsboard", "terraform-lab", "observability", "event-platform"]
     environment: Literal["staging", "production-lab"] = "staging"
     revision: str = Field(pattern=r"^[0-9a-f]{7,40}$", min_length=7, max_length=40)
-    occurred_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    occurred_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     duration_ms: int | None = Field(default=None, ge=0, le=3_600_000, strict=True)
 
     @field_validator("occurred_at")
@@ -41,7 +41,7 @@ class DeploymentEvent(BaseModel):
     def utc_timestamp(cls, value: datetime) -> datetime:
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("timestamp must have a timezone")
-        return value.astimezone(timezone.utc)
+        return value.astimezone(UTC)
 
     @field_validator("schema_version", mode="before")
     @classmethod

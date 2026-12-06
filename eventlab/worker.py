@@ -7,6 +7,7 @@ import time
 
 from .broker import Broker
 from .domain import GROUPS, TOPIC, decode_event
+from .errors import BACKEND_ERRORS
 from .store import EventConflict, Store
 
 LOG = logging.getLogger("eventlab.worker")
@@ -47,7 +48,7 @@ def process_record(store, broker, consumer, message, group, sleep=time.sleep):
             return
         except CommitGapCrash:
             raise
-        except Exception as exc:
+        except BACKEND_ERRORS as exc:
             LOG.warning("consumer=%s partition=%s offset=%s attempt=%s error_class=%s",
                         group, message.partition(), message.offset(), attempt + 1, type(exc).__name__)
             if attempt == 3:

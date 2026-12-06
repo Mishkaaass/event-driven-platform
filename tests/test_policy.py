@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
-from policy import NETWORKS, PORTS, verify  # noqa: E402
+from policy import NETWORKS, PORTS, verify
 
 
 def good_config():
