@@ -12,3 +12,12 @@ updates:
     directory: /
     schedule: {interval: weekly}
     open-pull-requests-limit: 5
+    # Version upgrades across the reviewed runtime series need a separate
+    # compatibility/migration PR. Keep patch/digest updates enabled.
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "apache/kafka"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

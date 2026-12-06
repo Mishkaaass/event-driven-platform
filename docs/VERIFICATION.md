@@ -68,3 +68,19 @@ CVE-2026-108106 and CVE-2026-93451 in compression libraries. The remediation
 uses the official 4.3.2 maintenance release, fixes lint diagnostics and guards
 against reusing old Kafka state. All seven checks must still pass on this
 revision before publishing. No scanner policy or branch protection is relaxed.
+
+## Hosted protected-branch baseline — 2026-12-06
+
+[PR #5](https://github.com/Mishkaaass/event-driven-platform/pull/5) at `ac43a1e8b6da24b0a7fee7cebabed26206d7564e` completed [CI run 47702660040](https://github.com/Mishkaaass/event-driven-platform/actions/runs/47702660040) successfully: seven required jobs passed. GitHub merged it into protected main as `cf642363b964ac0f46824e2dd00f4556bd515646`.
+
+| Check | Observed result |
+| --- | --- |
+| Code quality | Ruff passed; Bandit reported no issues at configured threshold |
+| Python tests | 69 passed, 4 opted-out browser tests, 2 warnings; separate browser gate passed |
+| Dependency / secret security | Both required jobs passed |
+| Runtime images | All 5 exact image IDs passed Trivy release policy; Debian scan still reported 47 HIGH, no CRITICAL, on the application image, not classified as fixable under that gate |
+| Real integration | All integration checks passed: ordered offsets, independent groups, lag and alert firing/resolution, deduplication, DLQ, actual crash and Docker restart, direct producer, outage recovery, Grafana query |
+| Live browser | Event Explorer, replay, all five guided experiments, mobile width and disconnect checks passed |
+| Publication | Skipped; not evidence of a promoted GHCR image or release |
+
+These results supersede the earlier pending hosted checks for that specific source revision. They do not establish fresh results for future commits. The unfixed highs must remain visible and be reassessed when patched base images become available; this is not a vulnerability-free certification. Windows and macOS runtime coverage remains unverified independently. Check the latest main CI and release evidence before trusting new builds.

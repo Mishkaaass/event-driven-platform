@@ -43,7 +43,7 @@ non-destructive recovery. Do not rerun initial creation in an existing checkout.
 
 - Code quality (Ruff, Bandit, syntax)
 - Python tests (unit/API/policy fixtures)
-- Dependency security (pip-audit)
+- Dependency security (pip-audit for runtime and development requirements)
 - Secret security (Gitleaks full history)
 - Container security (resolved Compose policy, Trivy for all runtime images)
 - Kafka integration (actual runtime, two producers, lag/alerts, replay, DLQ,
@@ -79,6 +79,7 @@ visibility setting; never publish it publicly without checking the contents.
 - [ ] No open unintended PRs/issues or secrets.
 - [ ] Any remaining high/unfixed vulnerabilities reviewed and documented.
 
-This package is an initial implementation, not an assertion that the checklist has
-already passed. If a security gate fails, fix the cause; never turn it off to make
+The checklist is release-specific; a successful earlier PR is not evidence that a later main revision or candidate has passed. If a security gate fails, fix the cause; never turn it off to make
 CI green.
+
+See [dependency update policy](DEPENDENCY_POLICY.md) for supported runtime series and migration review. See [verification](VERIFICATION.md) for historical hosted evidence and its exact scope.
