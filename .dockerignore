@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!eventlab/
+!eventlab/**
+!deploy/
+!deploy/postgres/
+!deploy/postgres/init.sh
+**/__pycache__/
+**/*.pyc

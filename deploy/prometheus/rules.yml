@@ -1,0 +1,31 @@
+groups:
+  - name: eventlab-reliability
+    rules:
+      - alert: AnalyticsBacklog
+        expr: eventlab_consumer_lag{consumer="analytics"} > 0
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: Analytics has unprocessed Kafka records
+      - alert: ConsumerOffline
+        expr: eventlab_worker_online == 0
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: A consumer heartbeat is stale
+      - alert: BrokerUnavailable
+        expr: eventlab_broker_available == 0 or up{job="event-platform"} == 0
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: Broker or telemetry endpoint unavailable
+      - alert: AnalyticsLagUnknown
+        expr: absent(eventlab_consumer_lag{consumer="analytics"})
+        for: 20s
+        labels:
+          severity: warning
+        annotations:
+          summary: Analytics lag cannot be measured

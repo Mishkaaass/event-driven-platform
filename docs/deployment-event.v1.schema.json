@@ -1,0 +1,114 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "event_id": {
+      "format": "uuid",
+      "title": "Event Id",
+      "type": "string"
+    },
+    "deployment_id": {
+      "format": "uuid",
+      "title": "Deployment Id",
+      "type": "string"
+    },
+    "event_type": {
+      "enum": [
+        "deployment.started",
+        "deployment.succeeded",
+        "deployment.failed",
+        "deployment.rolled_back"
+      ],
+      "title": "Event Type",
+      "type": "string"
+    },
+    "service": {
+      "enum": [
+        "opsboard",
+        "terraform-lab",
+        "observability",
+        "event-platform"
+      ],
+      "title": "Service",
+      "type": "string"
+    },
+    "environment": {
+      "enum": [
+        "staging",
+        "production-lab"
+      ],
+      "title": "Environment",
+      "type": "string"
+    },
+    "revision": {
+      "maxLength": 40,
+      "minLength": 7,
+      "pattern": "^[0-9a-f]{7,40}$",
+      "title": "Revision",
+      "type": "string"
+    },
+    "occurred_at": {
+      "format": "date-time",
+      "title": "Occurred At",
+      "type": "string"
+    },
+    "duration_ms": {
+      "anyOf": [
+        {
+          "maximum": 3600000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Duration Ms"
+    }
+  },
+  "required": [
+    "deployment_id",
+    "duration_ms",
+    "environment",
+    "event_id",
+    "event_type",
+    "occurred_at",
+    "revision",
+    "schema_version",
+    "service"
+  ],
+  "title": "Deployment event v1 (Kafka wire contract)",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "deployment.started"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "duration_ms": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3600000
+          }
+        }
+      }
+    }
+  ]
+}

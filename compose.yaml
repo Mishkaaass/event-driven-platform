@@ -1,0 +1,187 @@
+x-app: &app
+  image: ${LAB_APP_IMAGE:?Run scripts/lab.py start}
+  pull_policy: never
+  user: '10001:10001'
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:size=32m,mode=1777"]
+  init: true
+  pids_limit: 128
+  mem_limit: 384m
+  networks: [events, storage]
+  environment: &broker-env
+    KAFKA_BOOTSTRAP: kafka:9092
+  logging: &logs
+    driver: json-file
+    options: {max-size: '10m', max-file: '3'}
+
+services:
+  kafka:
+    image: ${LAB_KAFKA_IMAGE:?Run scripts/lab.py prepare}
+    build:
+      context: .
+      dockerfile: Dockerfile.kafka
+    user: "1000:1000"
+    pull_policy: never
+    networks: [events]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1536m
+    pids_limit: 256
+    environment:
+      CLUSTER_ID: ${LAB_CLUSTER_ID:?Run launcher}
+      KAFKA_NODE_ID: '1'
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: '1'
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: '1'
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: '0'
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: '168'
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      KAFKA_NUM_PARTITIONS: '3'
+      KAFKA_LOG_SEGMENT_BYTES: '16777216'
+    volumes: [kafka_data:/var/lib/kafka/data]
+    healthcheck:
+      test: [CMD, env, "KAFKA_HEAP_OPTS=-Xms32m -Xmx128m", /opt/kafka/bin/kafka-broker-api-versions.sh, --bootstrap-server, kafka:9092]
+      interval: 15s
+      timeout: 12s
+      retries: 16
+      start_period: 40s
+    logging: *logs
+  db:
+    image: ${LAB_DB_IMAGE:?Run launcher}
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
+    pull_policy: never
+    networks: [storage]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 128
+    environment:
+      POSTGRES_USER: lab_admin
+      POSTGRES_DB: eventlab
+      POSTGRES_PASSWORD: ${LAB_DB_ADMIN_PASSWORD:?Run launcher}
+      LAB_API_DB_PASSWORD: ${LAB_API_DB_PASSWORD:?Run launcher}
+      LAB_AUDIT_DB_PASSWORD: ${LAB_AUDIT_DB_PASSWORD:?Run launcher}
+      LAB_ANALYTICS_DB_PASSWORD: ${LAB_ANALYTICS_DB_PASSWORD:?Run launcher}
+    volumes: [db_data:/var/lib/postgresql]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, lab_admin, -d, eventlab]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    logging: *logs
+  topics:
+    <<: *app
+    networks: [events]
+    command: [python, -m, eventlab.init]
+    depends_on:
+      kafka: {condition: service_healthy}
+  api:
+    <<: *app
+    build:
+      context: .
+      args:
+        GIT_SHA: ${LAB_GIT_SHA:-local}
+    networks: [edge, events, storage, monitoring]
+    ports: ['127.0.0.1:18004:8000']
+    environment:
+      <<: *broker-env
+      LAB_TOKEN: ${LAB_TOKEN:?Run launcher}
+      LAB_DB_PASSWORD: ${LAB_API_DB_PASSWORD:?Run launcher}
+    depends_on: &ready-deps
+      db: {condition: service_healthy}
+      topics: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=10).read()"]
+      interval: 10s
+      timeout: 12s
+      retries: 20
+  audit:
+    <<: *app
+    command: [python, -m, eventlab.worker, audit]
+    environment:
+      <<: *broker-env
+      LAB_DB_PASSWORD: ${LAB_AUDIT_DB_PASSWORD:?Run launcher}
+    depends_on: *ready-deps
+    restart: on-failure:5
+  analytics:
+    <<: *app
+    command: [python, -m, eventlab.worker, analytics]
+    environment:
+      <<: *broker-env
+      LAB_DB_PASSWORD: ${LAB_ANALYTICS_DB_PASSWORD:?Run launcher}
+    depends_on: *ready-deps
+    restart: on-failure:5
+  prometheus:
+    image: ${LAB_PROMETHEUS_IMAGE:?Run launcher}
+    pull_policy: never
+    networks: [edge, monitoring]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    mem_limit: 384m
+    pids_limit: 128
+    ports: ['127.0.0.1:19004:9090']
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus, --storage.tsdb.retention.time=24h, --storage.tsdb.retention.size=256MB]
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/prometheus/rules.yml:/etc/prometheus/rules.yml:ro
+      - prom_data:/prometheus
+    logging: *logs
+  grafana:
+    image: ${LAB_GRAFANA_IMAGE:?Run launcher}
+    build:
+      context: ./deploy/grafana
+    user: "472:0"
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m"]
+    pull_policy: never
+    networks: [edge, monitoring]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 768m
+    pids_limit: 256
+    ports: ['127.0.0.1:13004:3000']
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${LAB_GRAFANA_PASSWORD:?Run launcher}
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_SECURITY_DISABLE_GRAVATAR: 'true'
+      GF_PLUGINS_PLUGIN_ADMIN_ENABLED: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+      GF_SECURITY_DATA_SOURCE_PROXY_WHITELIST: prometheus:9090
+      GF_USERS_ALLOW_ORG_CREATE: 'false'
+      GF_SERVER_ROOT_URL: http://127.0.0.1:13004/
+      GF_LOG_MODE: console
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/etc/grafana/lab-dashboards:ro
+      - grafana_data:/var/lib/grafana
+    logging: *logs
+
+networks:
+  edge: {}
+  events: {internal: true}
+  storage: {internal: true}
+  monitoring: {internal: true}
+volumes:
+  kafka_data: {}
+  db_data: {}
+  prom_data: {}
+  grafana_data: {}

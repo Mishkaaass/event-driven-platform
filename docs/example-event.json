@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "event_id": "22345678-1234-4234-8234-123456789abc",
+  "deployment_id": "12345678-1234-4234-8234-123456789abc",
+  "event_type": "deployment.started",
+  "service": "event-platform",
+  "environment": "staging",
+  "revision": "a1b2c3d",
+  "occurred_at": "2026-11-30T10:00:00Z",
+  "duration_ms": null
+}

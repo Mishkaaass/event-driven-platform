@@ -1,0 +1,5 @@
+# Official Apache Kafka JVM multi-platform release. No custom Kafka jar.
+FROM apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+USER root
+RUN apk upgrade --no-cache && test "$(id -u appuser)" = 1000
+USER appuser

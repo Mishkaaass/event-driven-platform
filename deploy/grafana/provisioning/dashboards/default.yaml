@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: Event Lab
+    folder: Event Engineering
+    type: file
+    disableDeletion: true
+    editable: false
+    options:
+      path: /etc/grafana/lab-dashboards

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="A hands-on Kafka deployment event engineering studio">
+  <title>Event-Driven Platform | Engineering Studio</title>
+  <link rel="stylesheet" href="/assets/studio.css">
+  <script src="/assets/studio.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><b>Event Platform</b><small>Engineering workspace</small></div>
+      <div class="nav-label">Workspace</div>
+      <nav aria-label="Workspace">
+        <button class="nav active" data-view="overview" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Overview</span></button>
+        <button class="nav" data-view="producer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg><span>Producer</span></button>
+        <button class="nav" data-view="audit"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14M5 10h14M5 15h14M5 20h9"/></svg><span>Event explorer</span></button>
+        <button class="nav" data-view="analytics"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h16M9 16v-5m5 5V7m5 9V4"/></svg><span>Analytics</span></button>
+        <button class="nav" data-view="reliability"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>Reliability</span></button>
+        <button class="nav" data-view="learn"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5c4-2 7-1 9 1 2-2 5-3 9-1v14c-4-2-7-1-9 1-2-2-5-3-9-1zM12 6v14"/></svg><span>Learning lab</span></button>
+      </nav>
+      <div class="nav-label">Monitoring</div>
+      <a href="http://127.0.0.1:13004/d/event-engineering" target="_blank" rel="noopener noreferrer">Grafana <span aria-hidden="true">↗</span></a>
+      <a href="http://127.0.0.1:19004/" target="_blank" rel="noopener noreferrer">Prometheus <span aria-hidden="true">↗</span></a>
+      <div class="sidebar-foot"><div class="environment"><span class="status-dot"></span> Local environment</div><small>Single broker · Synthetic events</small><small class="credit">Developed by Moshe Bogo</small></div>
+    </aside>
+    <main id="main">
+      <header class="top"><div><div class="breadcrumb">Workspace <span aria-hidden="true">/</span> <span id="breadcrumb-view">Overview</span></div><h1 id="page-title">Stream overview</h1><p id="page-description" class="sub">Track event delivery, consumer progress and operational health.</p></div><div class="top-actions"><span id="connection" class="pill muted">Not connected</span><button id="refresh" class="secondary" hidden>Refresh</button><button id="disconnect" class="secondary" hidden>Disconnect</button></div></header>
+      <section id="login" class="panel login"><div class="login-intro"><span class="eyebrow">Private workspace</span><h2>Connect to your lab</h2><p>Publish synthetic deployment events and observe how independent services handle them. Your local Kafka broker and PostgreSQL provide the evidence.</p><div class="login-command"><span>Retrieve the access token in your terminal</span><code>python scripts/lab.py token</code></div></div><form id="login-form"><label for="token">Lab access token</label><input id="token" type="password" autocomplete="off" required minlength="32" maxlength="128" spellcheck="false" placeholder="Paste the generated token"><button type="submit">Connect</button><p class="footnote">The token is kept in page memory, never browser storage. Only connect to your own local instance.</p></form></section>
+      <div id="notice" class="notice" hidden><span id="notice-message" role="status" aria-live="polite"></span><button id="dismiss-notice" type="button" class="secondary" aria-label="Dismiss message">Dismiss</button></div>
+      <div id="workspace" hidden>
+        <section id="view-overview" class="view">
+          <div class="section-head"><div><h2>Activity</h2><p>Live counts from the two database projections.</p></div><span id="freshness" class="small muted">Waiting for data</span></div>
+          <div class="kpis">
+            <article class="panel metric"><span>Audit events</span><strong id="kpi-audit">—</strong><small>Unique event IDs</small></article>
+            <article class="panel metric"><span>Analytics events</span><strong id="kpi-analytics">—</strong><small>Independent projection</small></article>
+            <article class="panel metric"><span>Successful outcomes</span><strong id="kpi-success">—</strong><small>Unique succeeded events</small></article>
+            <article class="panel metric"><span>Dead letters</span><strong id="kpi-dlq">—</strong><small>Per consumer / record</small></article>
+          </div>
+          <div class="panel architecture"><div class="section-head"><div><h2>Event topology</h2><p>One topic, three partitions, two independent consumer groups.</p></div><span class="pill" id="broker-state">Unknown</span></div>
+            <div class="topology"><div class="node source"><small>Producer</small><b>Deployment API</b><span>acks=all</span></div><div class="arrow">→</div><div class="node broker"><small>Kafka · KRaft</small><b>deployments.v1</b><div class="parts"><span>P0</span><span>P1</span><span>P2</span></div></div><div class="arrow">→</div><div class="workers"><div class="node"><small>Audit group</small><b id="audit-node">—</b><span>→ audit_events</span></div><div class="node"><small>Analytics group</small><b id="analytics-node">—</b><span>→ analytics_events</span></div></div></div>
+            <div class="topology-caption"><span><b>Routing</b> Deployment ID</span><span><b>Delivery</b> At least once</span><span><b>Storage</b> PostgreSQL</span><span><b>Availability</b> Single broker</span></div>
+          </div>
+          <div class="columns"><article class="panel"><h2>Consumer groups</h2><p class="sub">Actual lag = broker end offset minus effective committed offset.</p><div id="groups" class="group-list"></div></article><article class="panel"><h2>Start a learning session</h2><p class="sub">Predict the behavior, run a controlled experiment and verify what happened against the broker and database.</p><div class="exercise"><button data-jump="learn">Open learning lab</button><button class="secondary" data-jump="producer">Publish manually</button></div><p class="footnote">No real deployment or external repository is involved.</p></article></div>
+          <article class="panel"><div class="section-head"><div><h2>Recent audit events</h2><p>Persisted by the real audit consumer.</p></div><button class="secondary" data-jump="audit">Full audit trail →</button></div><div class="table-wrap"><table><thead><tr><th>Event</th><th>Service</th><th>Partition / offset</th><th>Revision</th><th>Observed</th></tr></thead><tbody id="recent"></tbody></table></div></article>
+        </section>
+        <section id="view-producer" class="view" hidden>
+          <div class="section-head"><div><h2>Publish deployment events</h2><p>Generate synthetic lifecycle records; Kafka acknowledges each write separately.</p></div><span class="pill">LAB ONLY</span></div>
+          <div class="columns"><article class="panel"><h2>Deployment scenario</h2><form id="producer-form"><div class="form-grid"><label>Service<select id="service"><option value="event-platform">Event platform (synthetic)</option></select></label><label>Environment<select id="environment"><option>staging</option><option>production-lab</option></select></label><label>Revision<input id="revision" value="a1b2c3d" pattern="[0-9a-f]{7,40}" maxlength="40" required></label><label>Duration (synthetic ms)<input id="duration" type="number" min="0" max="3600000" value="1200" required></label><label>Outcome<select id="outcome"><option value="deployment.succeeded">Succeeded</option><option value="deployment.failed">Failed</option><option value="deployment.rolled_back">Rolled back</option></select></label></div><p class="sub">This publishes a started event followed by the chosen outcome with the same deployment ID. There is no CI runner or production deployment behind the button.</p><div class="inline"><button type="submit" id="publish">Publish lifecycle</button><button type="button" id="retry" class="secondary" disabled>Retry uncertain write</button></div></form></article><article class="panel"><h2>Broker acknowledgment</h2><p class="sub">A successful write reports its Kafka partition and offset, not completion by a consumer.</p><pre id="receipt">No event published in this session.</pre></article></div>
+        </section>
+        <section id="view-audit" class="view" hidden>
+          <div class="section-head"><div><h2>Event explorer</h2><p>Most recent 60 unique events. Replay publishes the original payload and event ID at a new offset.</p></div></div>
+          <article class="panel explorer">
+            <div class="explorer-toolbar"><div><label for="audit-filter">Search recent events</label><input id="audit-filter" type="search" placeholder="ID, revision, service, environment or type" maxlength="100"></div><div><label for="audit-type">Event type</label><select id="audit-type"><option value="">All types</option><option value="deployment.started">Started</option><option value="deployment.succeeded">Succeeded</option><option value="deployment.failed">Failed</option><option value="deployment.rolled_back">Rolled back</option></select></div></div>
+            <div class="explorer-meta"><span id="audit-count" class="small muted" role="status">Waiting for data</span><span class="small muted">Newest observed first · local audit projection</span></div>
+            <div class="table-wrap"><table><thead><tr><th>Event / ID</th><th>Service</th><th>Partition / offset</th><th>Revision</th><th>Observed</th><th>Action</th></tr></thead><tbody id="audit-table"></tbody></table></div>
+            <div class="table-footer"><p class="footnote">Inspect opens the stored event and its original Kafka position. Replay appends another record; the original ID is unchanged.</p><div class="inline"><button id="audit-prev" class="secondary" type="button" disabled>Previous</button><span id="audit-page" class="small muted">Page 1 of 1</span><button id="audit-next" class="secondary" type="button" disabled>Next</button></div></div>
+          </article>
+        </section>
+        <section id="view-analytics" class="view" hidden>
+          <div class="section-head"><div><h2>Deployment analytics</h2><p>Calculated in SQL from the analytics group's own durable projection.</p></div><a class="button-link secondary" href="http://127.0.0.1:13004/d/event-engineering" target="_blank" rel="noopener noreferrer">Open native Grafana ↗</a></div>
+          <div class="kpis"><article class="panel metric"><span>Distinct deployment IDs</span><strong id="distinct">—</strong><small>Seen in analytics</small></article><article class="panel metric"><span>Success ratio</span><strong id="ratio">—</strong><small>Succeeded / (succeeded + failed)</small></article><article class="panel metric"><span>Average terminal duration</span><strong id="avg-duration">—</strong><small>Synthetic milliseconds</small></article><article class="panel metric"><span>Rolled back events</span><strong id="rolled-back">—</strong><small>Unique IDs</small></article></div>
+          <div class="columns"><article class="panel"><h2>Event outcomes</h2><div id="outcomes" class="bar-list"></div></article><article class="panel"><h2>Events by service</h2><div id="by-service" class="bar-list"></div></article></div>
+          <article class="panel"><h2>Partition offsets</h2><p class="sub">Per group and partition, directly from the broker. Unknown is not reported as zero.</p><div class="table-wrap"><table><thead><tr><th>Consumer group</th><th>Partition</th><th>Earliest</th><th>End (next offset)</th><th>Committed</th><th>Lag</th><th>Retention gap</th></tr></thead><tbody id="offsets"></tbody></table></div></article>
+        </section>
+        <section id="view-reliability" class="view" hidden>
+          <div class="section-head"><div><h2>Reliability & recovery</h2><p>Real failure exercises against the dedicated local broker and workers.</p></div></div>
+          <div class="columns"><article class="panel"><h2>Consumer pause / resume</h2><p>Pause one worker's assigned partitions while its group remains alive. Publish more events, observe its lag, then resume.</p><div id="controls" class="group-list"></div><p class="footnote">To simulate a process outage instead, run the explicit launcher stop/start commands in the guided lab.</p></article><article class="panel"><h2>Poison event → DLQ</h2><p>Send one fixed incompatible-schema record. Both consumers must quarantine it and continue. Raw invalid payloads are never stored in the DLQ.</p><button id="poison" type="button">Send invalid lab event</button><p class="footnote">The table below is the consumers' persisted DLQ evidence. A crash between publishing the DLQ record and recording it may yield repeated DLQ messages.</p></article></div>
+          <div class="columns"><article class="panel"><span class="eyebrow">FAILURE WINDOW</span><h2>Crash after DB commit</h2><p>Publish one marked synthetic event. Analytics exits once after saving its row, before committing the Kafka offset. Docker restarts the worker; redelivery must increase duplicates, not the unique-event count.</p><div class="inline"><button id="commit-gap" type="button" disabled>Run one-shot crash drill</button><span id="gap-state" class="pill muted">Unknown</span></div><p class="footnote">Persisted crash markers: <strong id="gap-count">—</strong> · Analytics duplicate deliveries: <strong id="gap-duplicates">—</strong></p></article><article class="panel"><span class="eyebrow">SIGNALS</span><h2>Real alerts and broker evidence</h2><p>Keep Analytics paused with pending records for at least ten seconds to see AnalyticsBacklog fire. Resume and check the alert clears. Retained DLQ records on Kafka: <strong id="broker-dlq">—</strong>.</p><a class="button-link secondary" href="http://127.0.0.1:19004/alerts" target="_blank" rel="noopener noreferrer">Open Prometheus alerts ↗</a></article></div>
+          <article class="panel"><h2>Dead-letter evidence</h2><div class="table-wrap"><table><thead><tr><th>Consumer</th><th>Partition / offset</th><th>Reason</th><th>Observed</th></tr></thead><tbody id="dead-table"></tbody></table></div></article>
+        </section>
+        <section id="view-learn" class="view" hidden>
+          <div class="section-head"><div><h2>Practical learning path</h2><p>Five live experiments. Each has a business problem, a prediction and evidence from your running lab.</p></div><span id="lesson-progress" class="small muted">0 / 5 verified this session</span></div>
+          <div class="learning-layout">
+            <aside class="panel lesson-list" aria-label="Experiments">
+              <div class="eyebrow">Curriculum</div>
+              <div id="lesson-list"></div>
+              <p class="footnote">Progress is kept only in this tab. Exercises append synthetic records; they never reset Kafka or delete data.</p>
+            </aside>
+            <article class="panel lesson-detail">
+              <div class="lesson-header"><div><div id="lesson-category" class="eyebrow"></div><h2 id="lesson-title"></h2><p id="lesson-why"></p></div><span id="lesson-state" class="pill muted">Not started</span></div>
+              <div class="lesson-concept"><h3>How it works</h3><p id="lesson-concept"></p></div>
+              <fieldset id="lesson-prediction"><legend>Predict the outcome</legend><p id="lesson-question"></p><div id="lesson-choices" class="choices"></div><p id="lesson-feedback" class="prediction-feedback" aria-live="polite"></p></fieldset>
+              <div class="lesson-run"><div><h3>Run the experiment</h3><p id="lesson-operation"></p></div><button id="lesson-run" type="button" disabled>Run experiment</button></div>
+              <div class="lesson-evidence"><div class="section-head"><div><h3>Observed evidence</h3><p class="sub">Verified from fresh API snapshots, not simulated results.</p></div><span id="lesson-clock" class="small muted"></span></div><ol id="lesson-evidence" aria-live="polite"><li class="empty-evidence">Run an experiment to collect evidence.</li></ol><p id="lesson-summary" class="lesson-summary" hidden></p></div>
+              <div class="lesson-footer"><button class="secondary" id="lesson-open" type="button">Open related tool</button><button class="secondary" id="lesson-next" type="button">Next experiment →</button></div>
+            </article>
+          </div>
+          <div class="section-head"><div><h2>Independent field exercises</h2><p>Use the real tools outside the guided checks. These are not automatically marked complete.</p></div></div>
+          <div class="columns">
+            <article class="panel field"><span class="eyebrow">06 · Producer independence</span><h2>Publish without HTTP</h2><p>Run a second producer directly on the dedicated Kafka network. Compare the partition and offsets with Event explorer.</p><pre>python scripts/lab.py emit-direct</pre><button class="secondary" data-jump="audit">Open event explorer</button></article>
+            <article class="panel field"><span class="eyebrow">07 · Operations</span><h2>Process outage and recovery</h2><p>Stop only Analytics. Publish through Producer, confirm Audit still advances, then start the same consumer and inspect its persisted offsets.</p><pre>python scripts/lab.py pause-container analytics
+python scripts/lab.py resume-container analytics</pre><p class="footnote">For authorized Linux sudo mode, append --linux-sudo after sudo -v.</p><button class="secondary" data-jump="analytics">Inspect offsets</button></article>
+            <article class="panel field"><span class="eyebrow">08 · Monitoring</span><h2>Read the actual signals</h2><p>Open Prometheus Alerts during the lag exercise. AnalyticsBacklog requires sustained positive lag and scrape/evaluation time. Check its resolution after recovery.</p><div class="inline"><a class="button-link secondary" href="http://127.0.0.1:19004/alerts" target="_blank" rel="noopener noreferrer">Prometheus alerts ↗</a><a class="button-link secondary" href="http://127.0.0.1:13004/d/event-engineering" target="_blank" rel="noopener noreferrer">Grafana ↗</a></div></article>
+            <article class="panel field"><span class="eyebrow">09 · Engineering verification</span><h2>Prove the crash outside the UI</h2><p>The guided crash experiment observes persisted markers and redelivery. The terminal integration suite additionally reads Docker's actual restart counter, tests alerts and the native Grafana query.</p><pre>python scripts/verify.py --outage</pre><p class="footnote">Do not run concurrently with experiments or other producers.</p></article>
+          </div>
+        </section>
+      </div>
+      <dialog id="event-inspector" class="inspector" aria-labelledby="inspector-title" aria-describedby="inspector-description">
+        <div class="inspector-head"><div><div class="eyebrow">Event explorer / Audit record</div><h2 id="inspector-title">Event details</h2><p id="inspector-description">Persisted by Audit. These are the original observed record coordinates, not a new broker lookup.</p></div><button id="close-inspector" type="button" class="secondary" autofocus>Close</button></div>
+        <dl class="record-meta"><div><dt>Topic</dt><dd id="inspect-topic"></dd></div><div><dt>Partition / offset</dt><dd id="inspect-position"></dd></div><div><dt>Observed (local time)</dt><dd id="inspect-observed"></dd></div><div><dt>Event ID</dt><dd id="inspect-id" class="mono"></dd></div><div><dt>Deployment ID / partition key</dt><dd id="inspect-key" class="mono"></dd></div><div><dt>Service / environment</dt><dd id="inspect-service"></dd></div></dl>
+        <div class="section-head"><h3>Original event envelope</h3><button id="copy-envelope" type="button" class="secondary">Copy JSON</button></div><pre id="selected" tabindex="0"></pre><p id="copy-status" class="small muted" role="status" aria-live="polite"></p>
+        <p class="footnote">Event ID identifies the business event. Partition and offset identify one Kafka record. Replaying this event creates a new offset without changing the ID.</p>
+      </dialog>
+      <footer>Event Platform / Local engineering lab · Synthetic deployment events · No external integrations</footer>
+    </main>
+  </div>
+</body>
+</html>
