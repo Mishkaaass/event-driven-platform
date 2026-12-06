@@ -1,0 +1,123 @@
+name: Capture real Studio dashboard alternatives
+on:
+  push:
+    branches: [docs/capture-studio-alternatives]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: bash scripts/setup-trivy.sh
+      - run: python scripts/lab.py build
+      - run: bash scripts/scan-stack.sh
+      - run: python scripts/lab.py up
+      - run: python scripts/verify.py --outage
+      - name: Capture real Analytics, Event Explorer and Reliability screens
+        run: |
+          python - <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+          from playwright.sync_api import expect, sync_playwright
+          sys.path.insert(0, "scripts")
+          from lab import read_state
+          token = read_state()["LAB_TOKEN"]
+          output = Path("preview")
+          output.mkdir(exist_ok=True)
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page(viewport={"width": 1440, "height": 960}, device_scale_factor=1)
+              page.goto("http://127.0.0.1:18004/", wait_until="networkidle")
+              page.locator("#token").fill(token)
+              page.get_by_role("button", name="Connect", exact=True).click()
+              expect(page.locator("#workspace")).to_be_visible(timeout=30000)
+              expect(page.locator("#login")).to_be_hidden()
+              expect(page.locator("#broker-state")).to_have_text("Broker reachable", timeout=30000)
+              expect(page.locator("#kpi-audit")).to_have_text(re.compile(r"^[1-9][0-9,]*$"), timeout=30000)
+
+              def save(name):
+                  assert page.locator("#token").input_value() == ""
+                  assert token not in page.locator("body").inner_text()
+                  page.screenshot(path=str(output / (name + ".png")), animations="disabled")
+                  print("PASS: live screenshot", name, flush=True)
+
+              page.locator('[data-view="analytics"]').click()
+              expect(page.locator("#distinct")).to_have_text(re.compile(r"^[1-9][0-9,]*$"), timeout=30000)
+              expect(page.locator("#offsets tr")).to_have_count(6, timeout=30000)
+              save("analytics")
+
+              page.locator('[data-view="audit"]').click()
+              expect(page.locator("#audit-table")).to_be_visible()
+              expect(page.get_by_role("button", name="Inspect", exact=True).first).to_be_visible(timeout=30000)
+              save("event-explorer")
+              page.get_by_role("button", name="Inspect", exact=True).first.click()
+              expect(page.get_by_role("dialog")).to_be_visible()
+              payload = json.loads(page.locator("#selected").inner_text())
+              assert payload["event_id"] == page.locator("#inspect-id").inner_text()
+              expect(page.locator("#inspect-position")).to_have_text(re.compile(r"^\d+ / \d+$"))
+              save("event-inspector")
+              page.keyboard.press("Escape")
+
+              page.locator('[data-view="reliability"]').click()
+              expect(page.locator("#gap-count")).to_have_text(re.compile(r"^[1-9][0-9,]*$"), timeout=30000)
+              expect(page.locator("#dead-table tr")).not_to_have_count(0, timeout=30000)
+              save("reliability")
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eventlab-dashboard-alternatives
+          path: preview/*.png
+          if-no-files-found: error
+          retention-days: 3
+      - if: always()
+        run: python scripts/lab.py stop
+  attach:
+    needs: capture
+    if: github.ref == 'refs/heads/docs/capture-studio-alternatives'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Attach only the verified screenshot to the isolated docs branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REF_NAME" = docs/capture-studio-alternatives
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
+          mkdir "$RUNNER_TEMP/studio-preview"
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n eventlab-dashboard-alternatives -D "$RUNNER_TEMP/studio-preview"
+          for name in analytics event-explorer event-inspector reliability; do
+            NAME="$name" python - <<'PY'
+          import base64
+          import json
+          import os
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"]) / "studio-preview"
+          name = os.environ["NAME"]
+          data = (root / (name + ".png")).read_bytes()
+          assert data.startswith(bytes.fromhex("89504e470d0a1a0a"))
+          assert 10000 < len(data) < 2000000
+          (root / "upload.json").write_text(json.dumps({
+              "message": "docs: attach live Studio " + name + " preview",
+              "content": base64.b64encode(data).decode("ascii"),
+              "branch": os.environ["GITHUB_REF_NAME"],
+          }), encoding="utf-8")
+          PY
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/docs/assets/preview-$name.png" \
+              --input "$RUNNER_TEMP/studio-preview/upload.json" --jq .commit.sha
+          done
