@@ -11,10 +11,10 @@ No cloud account, paid service, real deployments or other repositories required.
 [![CI / CD](https://github.com/Mishkaaass/event-driven-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mishkaaass/event-driven-platform/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/Mishkaaass/event-driven-platform)](LICENSE)
 
 <p align="center">
-  <img src="docs/assets/engineering-studio.png" width="760" alt="Actual Engineering Studio dashboard showing deployment events, Kafka topology and consumer group health">
+  <img src="docs/assets/preview-event-explorer.png" width="760" alt="Actual Event Explorer screen showing persisted deployment events, Kafka positions and replay workflow">
 </p>
 
-*Actual Engineering Studio captured in Chromium against the running Kafka/PostgreSQL lab ([capture evidence](https://github.com/Mishkaaass/event-driven-platform/actions/runs/47704382502)). Deployment events are synthetic; broker offsets, database projections and operational signals are real.*
+*Actual Event Explorer captured in Chromium against the running Kafka/PostgreSQL lab ([capture evidence](https://github.com/Mishkaaass/event-driven-platform/actions/runs/47706017824)). Deployment events are synthetic; stored events, broker coordinates and replay controls are real.*
 
 ## What does it do?
 
