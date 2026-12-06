@@ -191,6 +191,12 @@ are a new revision; see [verification record](docs/VERIFICATION.md) for exact
 local test scope and outstanding live browser/CI gates. Existing v2 schema and
 named volumes are preserved. Earlier v1 experimental volumes are not migrated.
 
+**Kafka security baseline:** the reviewed 4.3.2 maintenance release replaces 4.4.0.
+If you previously ran the 4.4.0 lab, stop it normally, preserve its checkout and
+volumes, and use a separate fresh checkout for this revision. The launcher
+refuses to build or start the new series against legacy runtime state. Do not
+edit the marker or delete volumes to bypass this safeguard.
+
 ## Repository layout
 
 ```text

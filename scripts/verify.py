@@ -8,7 +8,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from lab import Docker, read_state
@@ -49,7 +49,7 @@ def event(kind, deployment):
     return {"schema_version": 1, "event_id": str(uuid4()), "deployment_id": deployment,
             "service": "event-platform", "environment": "staging", "event_type": kind,
             "revision": "a1b2c3d", "duration_ms": None if kind.endswith("started") else 1200,
-            "occurred_at": datetime.now(timezone.utc).isoformat()}
+            "occurred_at": datetime.now(UTC).isoformat()}
 
 
 def local_json(base, path, headers=None, data=None):

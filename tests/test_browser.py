@@ -2,13 +2,13 @@
 import os
 import re
 from pathlib import Path
-
-import pytest
-from fastapi.testclient import TestClient
-from playwright.sync_api import expect, sync_playwright
 from urllib.parse import urlsplit
 
+import pytest
 from conftest import FakeBroker, FakeStore
+from fastapi.testclient import TestClient
+from playwright.sync_api import expect, sync_playwright
+
 from eventlab.api import create_app
 from eventlab.domain import GROUPS, DeploymentEvent
 

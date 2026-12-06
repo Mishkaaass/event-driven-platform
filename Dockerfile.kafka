@@ -1,5 +1,7 @@
 # Official Apache Kafka JVM multi-platform release. No custom Kafka jar.
-FROM apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+FROM apache/kafka:4.3.2@sha256:852a0d49fc4e656b022e7f23785411802c9a088c78a7c5e39f33969de9c227a7
 USER root
-RUN apk upgrade --no-cache && test "$(id -u appuser)" = 1000
+RUN apk upgrade --no-cache && test "$(id -u appuser)" = 1000 \
+    && test -f /opt/kafka/libs/lz4-java-1.11.4.jar \
+    && test -f /opt/kafka/libs/snappy-java-1.1.10.11.jar
 USER appuser

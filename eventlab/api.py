@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .domain import DLQ, GROUPS, TOPIC, DeploymentEvent
+from .errors import BACKEND_ERRORS
 
 LOG = logging.getLogger("eventlab.api")
 STATIC = Path(__file__).parent / "static"
@@ -35,8 +36,8 @@ class GuardMiddleware:
                     (b"x-content-type-options", b"nosniff"),
                     (b"x-frame-options", b"DENY"),
                     (b"referrer-policy", b"no-referrer"),
-                    (b"content-security-policy", b"default-src 'self'; script-src 'self'; style-src 'self'; "
-                     b"connect-src 'self'; img-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
+                    (b"content-security-policy", (b"default-src 'self'; script-src 'self'; style-src 'self'; "
+                     b"connect-src 'self'; img-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")),
                 ]
             await send(message)
 
@@ -131,11 +132,11 @@ def create_app(store, broker, token: str, revision="local"):
     def state():
         try:
             result = store.snapshot()
-        except Exception as exc:
+        except BACKEND_ERRORS as exc:
             raise unavailable(exc) from None
         try:
             result["broker"] = broker.snapshot()
-        except Exception:
+        except BACKEND_ERRORS:
             result["broker"] = {"available": False, "groups": {}, "topic": TOPIC, "partitions": None}
         return result
 
@@ -160,7 +161,7 @@ def create_app(store, broker, token: str, revision="local"):
         try:
             store.ready()
             broker.ready()
-        except Exception as exc:
+        except BACKEND_ERRORS as exc:
             raise unavailable(exc) from None
         return {"status": "ready"}
 
@@ -177,7 +178,7 @@ def create_app(store, broker, token: str, revision="local"):
     def publish(event: DeploymentEvent):
         try:
             position = broker.publish(event)
-        except Exception as exc:
+        except BACKEND_ERRORS as exc:
             raise unavailable(exc) from None
         return {"event": event.payload(), "position": position, "acknowledged": True}
 
@@ -185,20 +186,20 @@ def create_app(store, broker, token: str, revision="local"):
     def replay(event_id: UUID):
         try:
             event = store.event(event_id)
-        except Exception as exc:
+        except BACKEND_ERRORS as exc:
             raise unavailable(exc) from None
         if event is None:
             raise HTTPException(status_code=404, detail="event not found in audit projection")
         try:
             return {"event_id": str(event_id), "position": broker.publish(event), "acknowledged": True}
-        except Exception as exc:
+        except BACKEND_ERRORS as exc:
             raise unavailable(exc) from None
 
     @app.post("/api/drills/poison", status_code=201, dependencies=[Depends(auth)])
     def poison():
         try:
             return {"position": broker.poison(), "expected_dlq": DLQ, "acknowledged": True}
-        except Exception as exc:
+        except BACKEND_ERRORS as exc:
             raise unavailable(exc) from None
 
     @app.post("/api/drills/commit-gap", status_code=201, dependencies=[Depends(auth)])
@@ -207,16 +208,16 @@ def create_app(store, broker, token: str, revision="local"):
                                 revision="c0ffee0", duration_ms=1234)
         try:
             armed = store.arm_commit_gap(event.event_id)
-        except Exception as exc:
+        except BACKEND_ERRORS as exc:
             raise unavailable(exc) from None
         if not armed:
             raise HTTPException(status_code=409, detail="analytics must be online, resumed and unarmed")
         try:
             position = broker.publish(event)
-        except Exception as exc:
+        except BACKEND_ERRORS as exc:
             try:
                 store.disarm_commit_gap(event.event_id)
-            except Exception:
+            except BACKEND_ERRORS:
                 LOG.warning("commit-gap arm cleanup unavailable")
             raise unavailable(exc) from None
         return {"event": event.payload(), "position": position, "acknowledged": True}
@@ -225,7 +226,7 @@ def create_app(store, broker, token: str, revision="local"):
     def pause(group: Literal["audit", "analytics"], request: PauseRequest):
         try:
             store.set_pause(group, request.paused)
-        except Exception as exc:
+        except BACKEND_ERRORS as exc:
             raise unavailable(exc) from None
         return {"consumer": group, "pause_requested": request.paused}
 

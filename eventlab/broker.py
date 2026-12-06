@@ -73,7 +73,7 @@ class Broker:
                 raise RuntimeError("topic partition unavailable")
 
     def snapshot(self):
-        from confluent_kafka import ConsumerGroupTopicPartitions, TopicPartition
+        from confluent_kafka import ConsumerGroupTopicPartitions, KafkaException, TopicPartition
         from confluent_kafka.admin import OffsetSpec
 
         keys = [TopicPartition(TOPIC, p) for p in range(PARTITIONS)]
@@ -106,7 +106,7 @@ class Broker:
                                        "retention_gap": offset >= 0 and offset < starts[partition]})
                 groups[name] = {"group_id": group_id, "lag": sum(p["lag"] for p in partitions),
                                 "partitions": partitions}
-            except Exception:
+            except (KafkaException, OSError, RuntimeError):
                 groups[name] = {"group_id": group_id, "lag": None, "partitions": []}
         return {"available": True, "topic": TOPIC, "partitions": PARTITIONS, "groups": groups,
                 "dlq_records": dlq_records}

@@ -5,9 +5,8 @@ import os
 import re
 import time
 
-from playwright.sync_api import expect, sync_playwright
-
 from lab import read_state
+from playwright.sync_api import expect, sync_playwright
 from verify import call
 
 
