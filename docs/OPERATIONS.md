@@ -66,10 +66,10 @@ No data or volumes need to be deleted to fix browser navigation.
 
 To verify the complete browser path against the actual running stack, first run
 `python scripts/verify.py --outage` (append `--linux-sudo` when appropriate),
-then install `playwright==1.57.0` into this project's venv and run
+then install the pinned `requirements-dev.txt` in this project's Python 3.14 venv and run
 `python -m playwright install chromium` followed by
 `python scripts/verify-browser.py`. If the managed browser is unavailable for
-this OS (including the observed Ubuntu 26.04 / Playwright 1.57.0 failure), use
+this OS (including the historical Ubuntu 26.04 / Playwright 1.57.0 failure), use
 an installed current Chrome or Chromium:
 
 ```bash
@@ -82,3 +82,5 @@ privately and never requires pasting a token. The verifier establishes an
 independent, caught-up baseline for both groups before writing. The guided
 lesson assertions use Playwright locator text matching; the application keeps
 its strict `script-src 'self'` CSP, without `unsafe-eval`.
+
+The Kafka 4.3.2 security baseline uses a new runtime-series marker. To preserve older 4.4.x data, stop the old lab from its own checkout and start the new release from a separate checkout. Do not modify the marker, delete the old state or reuse its volumes. The same principle applies to future database-major upgrades; a tested migration path is required.
