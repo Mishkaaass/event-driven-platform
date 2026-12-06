@@ -27,9 +27,12 @@ def test_initial_state_is_private_stable_and_project_scoped(state):
 
 
 def test_operation_lock_excludes_parallel_launcher(state):
-    with lab.operation_lock(), pytest.raises(RuntimeError, match="Another operation"):
-        with lab.operation_lock():
-            pass
+    with (
+        lab.operation_lock(),
+        pytest.raises(RuntimeError, match="Another operation"),
+        lab.operation_lock(),
+    ):
+        pass
     assert not (state / "operation.lock").exists()
 
 
