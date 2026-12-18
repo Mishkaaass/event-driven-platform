@@ -1,23 +1,31 @@
+# Routine version PRs disabled; enable security updates in repository settings.
+# Group supported security fixes per ecosystem; no automatic dependency merges.
 version: 2
 updates:
   - package-ecosystem: pip
     directory: /
     schedule: {interval: weekly}
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
+    groups:
+      security-fixes:
+        applies-to: security-updates
+        patterns:
+          - "*"
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
+    groups:
+      security-fixes:
+        applies-to: security-updates
+        patterns:
+          - "*"
   - package-ecosystem: docker
     directory: /
     schedule: {interval: weekly}
-    open-pull-requests-limit: 5
-    # Version upgrades across the reviewed runtime series need a separate
-    # compatibility/migration PR. Keep patch/digest updates enabled.
-    ignore:
-      - dependency-name: "python"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      - dependency-name: "postgres"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "apache/kafka"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    open-pull-requests-limit: 0
+    groups:
+      security-fixes:
+        applies-to: security-updates
+        patterns:
+          - "*"
