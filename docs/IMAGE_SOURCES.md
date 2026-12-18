@@ -43,3 +43,12 @@ are ignored. This changes the Kafka release series: do not reuse 4.4.x data with
 4.3.x. Keep the old checkout, state and volumes intact; stop its lab normally and
 create a fresh checkout for this revision. The launcher blocks build/start/up
 for old state without the new Kafka series marker.
+
+## 2026-12-18 security refresh — candidates pending verification
+
+Fresh Trivy scans found fixable HIGH findings in embedded Go standard-library and x/net versions. The replacement pins below come from the official vendor registries; pinning is not signature verification or proof of security. No scan policy is changed. The same-build Grafana full and slim indexes are used only for the curated runtime and its original Prometheus plugin.
+
+- Prometheus main: `ae90a98b078a2662ee0ef670de38d256618d3231fd42a4c9c1a91c30303ef49d` ([registry](https://hub.docker.com/layers/prom/prometheus/main/images/sha256-93857b55f3f526b84ab0164c2ef4b95a36a09a4eef375f4c1f869a0e3a2a9c01)).
+- Grafana full and slim: `101f7a7c3ae6f79f802034cdde8bf1e04ada7761a2bbf81e2d688b17030e830d`, `fdf5e82694fe3900542d2846a5038bbc670c6952b83d9ab052b238a8c856af43` ([full](https://hub.docker.com/layers/grafana/grafana/nightly/images/sha256-6ffb89e28c641450ff32dd4dc48dc70513534cb2efb61f8cd65e0dc2ee26e550), [slim](https://hub.docker.com/layers/grafana/grafana/nightly-distroless-slim/images/sha256-4540ae93b165c76645dac223f462dd0b4a332b98e6aa0e01b16a3f0b6d59fefe)).
+
+These development builds are for the isolated learning environment, not production recommendations. Prior verification records describe historical images, not these new candidates. Verify every actual runtime and complete the integration suite before merging. Back up stopped Grafana state or use a fresh checkout and separate lab volumes; never downgrade migrated data in place.

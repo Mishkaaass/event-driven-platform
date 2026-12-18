@@ -90,7 +90,7 @@ def verify(config, expected_project=None):
                     and set(flags) == expected, f"{name}: invalid tmpfs mount or options")
         require(service.get("pull_policy") == "never", f"{name}: implicit pull forbidden")
         if name == "prometheus":
-            require(service.get("image") == "prom/prometheus@sha256:ebe85a42acf97bd460779d5a332c26461faedca7a94a6b46d12abfe2ad8f2f63",
+            require(service.get("image") == "prom/prometheus@sha256:ae90a98b078a2662ee0ef670de38d256618d3231fd42a4c9c1a91c30303ef49d",
                     "prometheus: exact reviewed image digest required")
         if name in {"kafka", "db", "grafana"}:
             role = "postgres" if name == "db" else name
