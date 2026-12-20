@@ -1,0 +1,81 @@
+name: Grafana patched core source candidate
+on:
+  push:
+    branches: [research/grafana-patched-core-candidate]
+    paths: ['.github/workflows/grafana-patched-core-candidate.yml']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.repository == 'Mishkaaass/event-driven-platform'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      UPSTREAM_SHA: e63407660e05599dab9b5226842a47d8ce9af7f0
+      GO_IMAGE: golang:1.26.12-bookworm@sha256:39b7bfce54bd28bb8f0a8e9366dab21886e16a43ef28a182a072e64de713dfa7
+      JS_IMAGE: node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 81f8ade9e35319ee5504fc25285502716c12595f
+          persist-credentials: false
+      - name: Install existing checksum-verified scanner
+        run: bash scripts/setup-trivy.sh
+      - name: Fetch exact upstream OSS maintenance source
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          src="$RUNNER_TEMP/grafana-src"
+          git init "$src"
+          git -C "$src" fetch --depth=1 https://github.com/grafana/grafana.git "$UPSTREAM_SHA"
+          git -C "$src" checkout --detach FETCH_HEAD
+          test "$(git -C "$src" rev-parse HEAD)" = "$UPSTREAM_SHA"
+          grep -Fx 'go 1.26.12' "$src/go.mod"
+          grep -F 'github.com/openfga/openfga v1.23.0' "$src/go.mod"
+          grep -F 'golang.org/x/net v0.65.0' "$src/go.mod"
+          test -f "$src/public/app/plugins/datasource/prometheus/plugin.json"
+          df -h
+          echo "GRAFANA_SRC=$src" >> "$GITHUB_ENV"
+      - name: Build upstream full source with pinned build and runtime images
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p=Path(os.environ["GRAFANA_SRC"])/"Dockerfile"
+          s=p.read_text()
+          changes={
+            "FROM alpine:3.24.4 AS alpine-base": "FROM alpine:3.24.4@sha256:93b41ef40b1677fce8fcc64ff4af09daddfacf5040afde618bc46c1e2d1cc7d4 AS alpine-base",
+            "FROM gcr.io/distroless/static-debian13 AS distroless-base": "FROM gcr.io/distroless/static-debian13@sha256:4c2cd1dee442c9a99924a378c7c126fac8fef14771579ef567c3f2bdd7a5122a AS distroless-base",
+            "make build-go GO_BUILD_TAGS=${GO_BUILD_TAGS} WIRE_TAGS=${WIRE_TAGS}": "CGO_ENABLED=0 GOTOOLCHAIN=local make build-go GO_BUILD_TAGS=${GO_BUILD_TAGS} WIRE_TAGS=${WIRE_TAGS}",
+          }
+          for old,new in changes.items():
+              assert s.count(old)==1,old
+              s=s.replace(old,new)
+          p.write_text(s)
+          PY
+          docker buildx build --load --platform linux/amd64 --target final-distroless \
+            --build-arg SLIM=true --build-arg GO_IMAGE="$GO_IMAGE" --build-arg JS_IMAGE="$JS_IMAGE" \
+            --build-arg COMMIT_SHA="$UPSTREAM_SHA" --build-arg BUILD_BRANCH=release-13.1.13 \
+            --build-arg SOURCE_DATE_EPOCH="$(git -C "$GRAFANA_SRC" show -s --format=%ct HEAD)" \
+            --label org.opencontainers.image.revision="$UPSTREAM_SHA" \
+            -t grafana-core-candidate:local "$GRAFANA_SRC"
+      - name: Verify exact rebuilt runtime and enforce existing vulnerability gates
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          image="$(docker image inspect --format '{{.Id}}' grafana-core-candidate:local)"
+          [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$UPSTREAM_SHA"
+          mkdir -p "$RUNNER_TEMP/grafana-build-info"
+          cid="$(docker create "$image")"
+          trap 'docker container rm "$cid" >/dev/null' EXIT
+          docker cp "$cid:/usr/share/grafana/bin/grafana" "$RUNNER_TEMP/grafana-build-info/grafana"
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+            -v "$RUNNER_TEMP/grafana-build-info:/inspect:ro" "$GO_IMAGE" go version -m /inspect/grafana > "$RUNNER_TEMP/grafana-build-info/build-info.txt"
+          grep -F 'go1.26.12' "$RUNNER_TEMP/grafana-build-info/build-info.txt"
+          grep -E 'github.com/openfga/openfga[[:space:]]+v1.23.0([[:space:]]|$)' "$RUNNER_TEMP/grafana-build-info/build-info.txt"
+          grep -E 'golang.org/x/net[[:space:]]+v0.65.0([[:space:]]|$)' "$RUNNER_TEMP/grafana-build-info/build-info.txt"
+          sh scripts/scan-image.sh "$image"
+          echo "Verified candidate only; no publication or production promotion."
