@@ -35,9 +35,7 @@ def binary_digest(image):
         cid = run("docker", "create", image)
         try:
             dest = Path(folder) / "grafana"
-            subprocess.run(
-                ["docker", "cp", f"{cid}:/{TARGET}", str(dest)], check=True
-            )
+            subprocess.run(["docker", "cp", f"{cid}:/{TARGET}", str(dest)], check=True)
             with dest.open("rb") as handle:
                 return hashlib.file_digest(handle, "sha256").hexdigest()
         finally:
@@ -180,7 +178,9 @@ def scan(image, reports):
                     flush=True,
                 )
                 if name != "raw" and not fixed:
-                    blocked.append((result.get("Target"), finding.get("VulnerabilityID")))
+                    blocked.append(
+                        (result.get("Target"), finding.get("VulnerabilityID"))
+                    )
     require(not blocked, f"Unresolved blocking findings: {blocked}")
     print("PASS: exact reviewed Grafana filesystem; no unresolved blocking findings")
     return 0
