@@ -24,6 +24,7 @@ jobs:
           python-version: '3.14'
       - run: python -m pip install -r requirements-dev.txt
       - run: ruff check . && bandit -r eventlab -ll -ii
+      - run: python3 scripts/review-grafana-scan.py --selftest
       - run: python -m compileall -q eventlab scripts tests && node --check eventlab/static/studio.js
       - run: bash -n scripts/setup-trivy.sh && bash -n scripts/scan-stack.sh && sh -n scripts/scan-image.sh && sh -n deploy/postgres/init.sh
   tests:
@@ -80,6 +81,13 @@ jobs:
       - run: bash scripts/setup-trivy.sh
       - run: python scripts/lab.py build
       - run: bash scripts/scan-stack.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: grafana-raw-scans-containers-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/grafana-raw-scans/
+          if-no-files-found: ignore
+          retention-days: 7
   integration:
     name: Kafka integration
     runs-on: ubuntu-24.04
@@ -100,6 +108,13 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m playwright install --with-deps chromium
       - run: python scripts/verify-browser.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: grafana-raw-scans-integration-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/grafana-raw-scans/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Safe failure diagnostics (synthetic app and worker logs)
         if: failure()
         run: |

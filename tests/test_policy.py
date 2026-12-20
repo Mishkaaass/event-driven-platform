@@ -19,7 +19,7 @@ def good_config():
                      image="eventlab-123456abcdef-app:local",
                      tmpfs=["/tmp:size=32m,mode=1777"])
         if name == "prometheus":
-            s["image"] = "prom/prometheus@sha256:ebe85a42acf97bd460779d5a332c26461faedca7a94a6b46d12abfe2ad8f2f63"
+            s["image"] = "prom/prometheus@sha256:ae90a98b078a2662ee0ef670de38d256618d3231fd42a4c9c1a91c30303ef49d"
         if name in {"kafka", "db", "grafana"}:
             s["image"] = "eventlab-123456abcdef-" + ("postgres" if name == "db" else name) + ":local"
         if name == "kafka":

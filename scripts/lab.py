@@ -22,7 +22,7 @@ STATE = ROOT / ".lab"
 ENVFILE = STATE / "runtime.env"
 KAFKA_SERIES = "4.3"
 TAGS = {
-    "LAB_PROMETHEUS_IMAGE": "prom/prometheus@sha256:ebe85a42acf97bd460779d5a332c26461faedca7a94a6b46d12abfe2ad8f2f63",
+    "LAB_PROMETHEUS_IMAGE": "prom/prometheus@sha256:ae90a98b078a2662ee0ef670de38d256618d3231fd42a4c9c1a91c30303ef49d",
 }
 LOCAL_ROLES = {"LAB_DB_IMAGE": "postgres", "LAB_KAFKA_IMAGE": "kafka",
                "LAB_GRAFANA_IMAGE": "grafana"}

@@ -35,10 +35,9 @@ posting exploitation details or credentials publicly.
   and provenance before immutable SHA tag promotion. Scanner failures block.
 - Upstream Kafka, PostgreSQL, Python, Prometheus and Grafana images use fixed
   registry digests. Kafka and PostgreSQL receive distribution package updates;
-  Grafana uses an explicitly documented vendor development snapshot rather than
-  a vulnerable stable release. Each CI run scans the actual locally built images.
+  Grafana uses a documented, verified and digest-pinned 13.1 OSS source build. Each CI run scans the actual locally built images.
   Direct Python dependencies are version-pinned; a full hashed dependency lock is
-  a further reproducibility improvement. All critical and fixable high image
+  a further reproducibility improvement. All unresolved critical and fixable high image
   vulnerabilities fail the pipeline. Unfixed highs remain visible, not certified safe.
 - The one-shot crash drill can only mark a server-generated synthetic event for
   the analytics group. Its arm expires after 120 seconds, is consumed atomically
@@ -58,3 +57,14 @@ no enterprise identity or rate-limiting gateway, and no guaranteed end-to-end
 exactly-once behavior. A successful broker acknowledgment is not a guarantee of
 survival after loss of the only broker or retention expiry. Harden and test
 separately for any real deployment; never reuse the local credentials.
+
+
+## Exact Grafana fixed-status review
+
+The shared source build passed both integration suites in run 50633125205.
+The two specific Tempo findings are reviewed as already fixed in the exact
+embedded revision; the raw scan reports are retained. This local review is
+bound to the published binary digest, full filesystem layers, upstream
+revision, module version, severity and advisory IDs. Any other unresolved
+blocking finding or scan failure remains blocking. No unsigned-plugin
+allowance or global CVE exclusion is used. See [image sources](docs/IMAGE_SOURCES.md).
