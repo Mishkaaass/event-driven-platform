@@ -16,6 +16,9 @@ No cloud account, paid service, real deployments or other repositories required.
 
 *Actual Event Explorer captured in Chromium against the running Kafka/PostgreSQL lab ([capture evidence](https://github.com/Mishkaaass/event-driven-platform/actions/runs/47706017824)). Deployment events are synthetic; stored events, broker coordinates and replay controls are real.*
 
+
+> **Runtime compatibility:** this revision pins a verified Linux/amd64 Grafana source build. On ARM hosts, use a separate Linux/amd64 virtual machine with x86 emulation; native arm64 is not validated. Use fresh lab volumes; do not downgrade an existing Grafana database in place.
+
 ## What does it do?
 
 | Engineering problem | What the platform demonstrates |

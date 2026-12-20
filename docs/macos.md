@@ -29,3 +29,5 @@ python scripts/lab.py stop
 ```
 
 Use the native CPU architecture only when all pinned manifests and required wheels support it. If an image does not support your machine or ownership validation fails, use the compatible Linux reference environment rather than changing pins, forcing emulation or bypassing safety checks. No Docker sudo on macOS. This route is documented, not independently runtime-certified on every Mac model. See [operations](OPERATIONS.md) and [guided lab](LAB.md).
+
+> **Runtime compatibility:** this revision pins a verified Linux/amd64 Grafana source build. On ARM hosts, use a separate Linux/amd64 virtual machine with x86 emulation; native arm64 is not validated. Use fresh lab volumes; do not downgrade an existing Grafana database in place.
