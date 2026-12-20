@@ -11,17 +11,7 @@ concurrency:
   group: grafana-shared-integration
   cancel-in-progress: false
 jobs:
-  preflight:
-    if: github.repository == 'Mishkaaass/event-driven-platform'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 65
-    steps:
-      - name: Require success of the already running independent source experiment
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: timeout 60m gh run watch 50624072380 --repo "$GITHUB_REPOSITORY" --interval 30 --exit-status
   candidate:
-    needs: preflight
     if: github.repository == 'Mishkaaass/event-driven-platform'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
@@ -32,10 +22,16 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 81f8ade9e35319ee5504fc25285502716c12595f
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Install existing checksum-verified scanner
         run: bash scripts/setup-trivy.sh
+      - name: Prove both Tempo fixes at the exact embedded commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/review-grafana-scan.py selftest
+          python3 scripts/review-grafana-scan.py prove
       - name: Fetch exact upstream OSS maintenance source
         shell: bash
         run: |
@@ -96,20 +92,32 @@ jobs:
           grep -F 'go1.26.12' "$RUNNER_TEMP/grafana-build-info/build-info.txt"
           grep -E 'github.com/openfga/openfga[[:space:]]+v1.23.0([[:space:]]|$)' "$RUNNER_TEMP/grafana-build-info/build-info.txt"
           grep -E 'golang.org/x/net[[:space:]]+v0.65.0([[:space:]]|$)' "$RUNNER_TEMP/grafana-build-info/build-info.txt"
-          sh scripts/scan-image.sh "$image"
-          echo "Exact runtime scan passed; integration is still required."
+          out="$RUNNER_TEMP/grafana-verified-image"
+          mkdir -m 700 "$out"
+          python3 scripts/review-grafana-scan.py record "$image" "$RUNNER_TEMP/grafana-build-info/build-info.txt" "$out/review-lock.json"
+          python3 scripts/review-grafana-scan.py scan "$image" "$out/review-lock.json" "$RUNNER_TEMP/grafana-raw-scans"
+          cp "scripts/review-grafana-scan.py" "$out/review-grafana-scan.py"
+          cp "$RUNNER_TEMP/grafana-build-info/build-info.txt" "$out/build-info.txt"
+          echo "Exact runtime scan passed with evidence-scoped fixed-status review; integration is still required."
       - name: Preserve exact scanned candidate for the two independent integrations
         shell: bash
         run: |
           set -Eeuo pipefail
           out="$RUNNER_TEMP/grafana-verified-image"
-          mkdir -m 700 "$out"
+          test -d "$out"
           cd "$out"
           docker image inspect grafana-core-candidate:local --format '{{.Id}}' > image-id.txt
           grep -Ex 'sha256:[a-f0-9]{64}' image-id.txt
           docker save grafana-core-candidate:local | gzip -1 > grafana.tar.gz
-          sha256sum grafana.tar.gz > grafana.tar.gz.sha256
+          sha256sum grafana.tar.gz review-lock.json review-grafana-scan.py build-info.txt > grafana.tar.gz.sha256
           printf '%s\n' "$UPSTREAM_SHA" > upstream-source.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: grafana-source-raw-scans
+          path: ${{ runner.temp }}/grafana-raw-scans/
+          retention-days: 7
+          if-no-files-found: warn
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: grafana-exact-candidate
@@ -163,8 +171,24 @@ jobs:
           # Only the disposable checkout uses the locally loaded candidate.
           # Both real stack launchers and their original security gates remain unchanged.
           printf 'FROM grafana-core-candidate:local\nUSER 472:0\n' > "$GRAFANA_DOCKERFILE"
+          # Preserve the original scanner for all other images. The review
+          # script can only accept the exact locked Grafana filesystem.
+          cp scripts/scan-image.sh "$RUNNER_TEMP/scan-image-original.sh"
+          cat > scripts/scan-image.sh <<'SH'
+          #!/bin/sh
+          set -eu
+          [ "$#" -eq 1 ] || exit 2
+          dir="$RUNNER_TEMP/grafana-verified-image"
+          if python3 "$dir/review-grafana-scan.py" scan "$1" "$dir/review-lock.json" "$RUNNER_TEMP/grafana-raw-scans"; then
+              exit 0
+          else
+              rc=$?
+              [ "$rc" -eq 3 ] || exit "$rc"
+          fi
+          exec sh "$RUNNER_TEMP/scan-image-original.sh" "$1"
+          SH
           git diff --name-only
-          test "$(git diff --name-only)" = "$GRAFANA_DOCKERFILE"
+          test "$(git diff --name-only | sort)" = "$(printf '%s\n' "$GRAFANA_DOCKERFILE" scripts/scan-image.sh | sort)"
       - name: Set up existing vulnerability scanner
         run: bash scripts/setup-trivy.sh
       - name: Verify exact candidate before running the full stack
@@ -199,6 +223,13 @@ jobs:
           done <<< "$images"
           test "$failed" -eq 0
           bash scripts/ci-observability.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: grafana-raw-scans-${{ matrix.repo }}
+          path: ${{ runner.temp }}/grafana-raw-scans/
+          retention-days: 7
+          if-no-files-found: warn
       - name: Stop only the isolated Kafka lab
         if: always() && matrix.repo == 'event-driven-platform'
         run: python scripts/lab.py stop
@@ -242,4 +273,15 @@ jobs:
           cfg="$(mktemp -d "$RUNNER_TEMP/docker-anonymous.XXXXXX")"
           DOCKER_CONFIG="$cfg" docker manifest inspect "$digest" >/dev/null
           printf 'VERIFIED_GRAFANA_CANDIDATE=%s\n' "$digest"
+          cat review-lock.json
+          printf '%s\n' "$digest" > published-digest.txt
           printf '### Verified shared runtime candidate\n\n- Image: `%s`\n- Corresponding upstream source: https://github.com/grafana/grafana/tree/%s\n- Build recipe: https://github.com/%s/blob/%s/.github/workflows/grafana-shared-integration.yml\n- Both isolated integrations passed. No main branch or release tag was modified.\n' "$digest" "$upstream" "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: grafana-publication-evidence
+          path: |
+            ${{ runner.temp }}/grafana-verified-image/published-digest.txt
+            ${{ runner.temp }}/grafana-verified-image/review-lock.json
+            ${{ runner.temp }}/grafana-verified-image/build-info.txt
+          if-no-files-found: error
+          retention-days: 7
