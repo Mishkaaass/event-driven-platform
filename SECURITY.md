@@ -35,7 +35,7 @@ posting exploitation details or credentials publicly.
   and provenance before immutable SHA tag promotion. Scanner failures block.
 - Upstream Kafka, PostgreSQL, Python, Prometheus and Grafana images use fixed
   registry digests. Kafka and PostgreSQL receive distribution package updates;
-  Grafana uses an explicitly documented vendor development snapshot rather than
+  Grafana uses an explicitly documented, pinned 13.1 maintenance candidate; historical versions used a vendor development snapshot rather than
   a vulnerable stable release. Each CI run scans the actual locally built images.
   Direct Python dependencies are version-pinned; a full hashed dependency lock is
   a further reproducibility improvement. All critical and fixable high image

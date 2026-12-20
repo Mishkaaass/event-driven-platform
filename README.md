@@ -32,7 +32,18 @@ The value is learning how asynchronous systems behave under real failures, using
 
 **Requirements:** Git, Python 3.11+ with venv, a trusted local Docker Engine/Desktop with Compose v2, internet for the first build, and recommended 4 CPU cores, 6 GB Docker RAM and 12 GB free disk. No host pip packages are required to launch the stack.
 
-### Linux — Ubuntu / Debian
+Choose your operating system and expand its instructions.
+
+| Linux | macOS | Windows |
+| :---: | :---: | :---: |
+| [🐧 **Linux →**](#linux) | [🍎 **macOS →**](#macos) | [🪟 **Windows →**](#windows) |
+
+<a id="linux--ubuntu--debian"></a>
+
+### Linux
+
+<details>
+<summary><strong>🐧 Ubuntu / Debian — full local Docker experience (recommended)</strong></summary>
 
 Install [Docker Engine + Compose v2](https://docs.docker.com/engine/install/ubuntu/), Git and Python with venv support.
 
@@ -50,22 +61,14 @@ If authorized Docker access requires sudo, run `sudo -v` and append `--linux-sud
 
 [Linux setup guide](docs/linux.md)
 
-### Windows — PowerShell + Docker Desktop
+</details>
 
-Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with Linux containers and WSL 2, Git and Python. Open PowerShell:
+<a id="macos--intel--apple-silicon"></a>
 
-```powershell
-git clone https://github.com/Mishkaaass/event-driven-platform.git
-cd event-driven-platform
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe scripts/lab.py doctor
-.\.venv\Scripts\python.exe scripts/lab.py start
-.\.venv\Scripts\python.exe scripts/lab.py token
-```
+### macOS
 
-Use the same explicit Python path for all commands below. For the Ubuntu WSL 2 alternative or Docker Desktop path issues, see the [Windows guide](docs/windows.md).
-
-### macOS — Intel / Apple silicon
+<details>
+<summary><strong>🍎 Intel / Apple Silicon — Docker Desktop</strong></summary>
 
 Install [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/), Git and Python. Start Docker Desktop and run:
 
@@ -80,6 +83,30 @@ python scripts/lab.py token
 ```
 
 [macOS guide](docs/macos.md) · Linux/amd64 is the CI reference; Windows/macOS and every CPU combination are documented, not independently runtime-certified. Do not bypass image or ownership checks.
+
+</details>
+
+<a id="windows--powershell--docker-desktop"></a>
+
+### Windows
+
+<details>
+<summary><strong>🪟 Windows 10 / 11 — PowerShell + Docker Desktop or WSL 2</strong></summary>
+
+Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with Linux containers and WSL 2, Git and Python. Open PowerShell:
+
+```powershell
+git clone https://github.com/Mishkaaass/event-driven-platform.git
+cd event-driven-platform
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe scripts/lab.py doctor
+.\.venv\Scripts\python.exe scripts/lab.py start
+.\.venv\Scripts\python.exe scripts/lab.py token
+```
+
+Use the same explicit Python path for all commands below. For the Ubuntu WSL 2 alternative or Docker Desktop path issues, see the [Windows guide](docs/windows.md).
+
+</details>
 
 ## Explore the Engineering Studio
 
