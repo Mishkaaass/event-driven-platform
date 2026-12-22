@@ -10,6 +10,20 @@ No cloud account, paid service, real deployments or other repositories required.
 
 [![CI / CD](https://github.com/Mishkaaass/event-driven-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mishkaaass/event-driven-platform/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/Mishkaaass/event-driven-platform)](LICENSE)
 
+<sub><strong>Technology stack</strong></sub>
+
+[![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)](eventlab/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white)](eventlab/main.py)
+[![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-231F20?style=flat&logo=apachekafka&logoColor=white)](Dockerfile.kafka)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white)](Dockerfile.postgres)
+[![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat&logo=prometheus&logoColor=white)](deploy/prometheus/)
+[![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat&logo=grafana&logoColor=white)](deploy/grafana/)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)](compose.yaml)
+[![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat&logo=githubactions&logoColor=white)](.github/workflows/)
+[![Trivy](https://img.shields.io/badge/Trivy-1904DA?style=flat)](scripts/scan-image.sh)
+[![Gitleaks](https://img.shields.io/badge/Gitleaks-D64B4B?style=flat)](.github/workflows/ci.yml)
+
+
 <p align="center">
   <img src="docs/assets/preview-event-explorer.png" width="760" alt="Actual Event Explorer screen showing persisted deployment events, Kafka positions and replay workflow">
 </p>
